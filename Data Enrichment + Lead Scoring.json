@@ -1,357 +1,376 @@
 {
-  "name": "Data Enrichment + Lead Scoring",
-  "nodes": [
-    {
-      "parameters": {},
-      "type": "n8n-nodes-base.manualTrigger",
-      "typeVersion": 1,
-      "position": [
-        -160,
-        -16
-      ],
-      "id": "d2365d5e-a6ee-4a01-9fae-0b04852cdb91",
-      "name": "When clicking ‘Execute workflow’"
-    },
-    {
-      "parameters": {
-        "jsCode": "const responseText = $input.item.json.candidates[0].content.parts[0].text;\nconst cleaned = responseText.replace(/```json|```/g, '').trim();\nconst enriched = JSON.parse(cleaned);\nreturn {\n  json: {\n    name: $input.item.json.name,\n    company: $input.item.json.company,\n    email: $input.item.json.email,\n    company_size: enriched.company_size,\n    revenue_range: enriched.revenue_range,\n    industry: enriched.industry\n  }\n};"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        448,
-        16
-      ],
-      "id": "3b53814d-52ef-4064-9217-70b027408956",
-      "name": "Parse Enrichment JSON"
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=YOUR_KEY",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Content-Type",
-              "value": "application/json"
+    "name": "Data Enrichment + Lead Scoring",
+    "nodes": [
+        {
+            "parameters": {},
+            "type": "n8n-nodes-base.manualTrigger",
+            "typeVersion": 1,
+            "position": [
+                -160,
+                -16
+            ],
+            "id": "d2365d5e-a6ee-4a01-9fae-0b04852cdb91",
+            "name": "When clicking \u2018Execute workflow\u2019"
+        },
+        {
+            "parameters": {
+                "operation": "read",
+                "authentication": "serviceAccount",
+                "documentId": {
+                    "__rl": true,
+                    "value": "https://docs.google.com/spreadsheets/d/1jRaCNq6cG4l2njuzc3WA1xuGjryZuc8v1G_OuAh7hMo/edit?gid=0#gid=0",
+                    "mode": "url"
+                },
+                "sheetName": {
+                    "__rl": true,
+                    "value": "https://docs.google.com/spreadsheets/d/1jRaCNq6cG4l2njuzc3WA1xuGjryZuc8v1G_OuAh7hMo/edit?gid=0#gid=0",
+                    "mode": "url"
+                },
+                "options": {}
+            },
+            "type": "n8n-nodes-base.googleSheets",
+            "typeVersion": 4.7,
+            "position": [
+                48,
+                -16
+            ],
+            "id": "fb3b4e61-35c4-44a2-ac0f-61c1d3d6321b",
+            "name": "Read Raw Leads",
+            "credentials": {
+                "googleApi": {
+                    "id": "x0QrMazKzx3L3S52",
+                    "name": "RaizaKhalid7"
+                }
             }
-          ]
         },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\"contents\":[{\"parts\":[{\"text\":\"Research this company: {{ $json.company }}. Return ONLY JSON with these exact fields: company_size (number like 10, 50, 200), revenue_range (string like '1M-5M'), industry (string like 'Software'). NO extra text, just JSON.\"}]}]}\n",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.4,
-      "position": [
-        256,
-        -16
-      ],
-      "id": "3af044bb-0673-49a0-80f0-b9fe8bb37f48",
-      "name": "Enrich Company Data"
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=YOUR_KEY",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Content-Type",
-              "value": "application/json"
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=YOUR_KEY",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        {
+                            "name": "Content-Type",
+                            "value": "application/json"
+                        }
+                    ]
+                },
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={\"contents\":[{\"parts\":[{\"text\":\"Analyze this company:\\nCompany: {{ $json.company }}\\nEstimate:\\n1. Company size\\n2. Revenue range\\n3. Industry\\n\\nReturn ONLY valid JSON:\\n{\\n  \\\"company_size\\\": 0,\\n  \\\"revenue_range\\\": \\\"\\\",\\n  \\\"industry\\\": \\\"\\\"\\n}\"}]}]}",
+                "options": {}
+            },
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.4,
+            "position": [
+                256,
+                -16
+            ],
+            "id": "3af044bb-0673-49a0-80f0-b9fe8bb37f48",
+            "name": "Enrich Company Data"
+        },
+        {
+            "parameters": {
+                "jsCode": "const lead = $input.item.json;\nconst responseText =\n  lead.candidates?.[0]?.content?.parts?.[0]?.text || '';\nconst cleaned = responseText\n  .replace(/```json|```/g, '')\n  .trim();\nconst enriched = JSON.parse(cleaned);\nreturn {\n  json: {\n    ...lead,\n    company_size: enriched.company_size,\n    revenue_range: enriched.revenue_range,\n    industry: enriched.industry\n  }\n};"
+            },
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                448,
+                -16
+            ],
+            "id": "3b53814d-52ef-4064-9217-70b027408956",
+            "name": "Parse Enrichment JSON"
+        },
+        {
+            "parameters": {
+                "jsCode": "const lead = $input.item.json;\nconst size = Number(lead.company_size || 0);\nconst revenue = String(lead.revenue_range || '');\nlet score = 'C';\nif (\n  size >= 100 ||\n  revenue.includes('20M')\n) {\n  score = 'A';\n}\nelse if (\n  size >= 20 ||\n  revenue.includes('5M')\n) {\n  score = 'B';\n}\nreturn {\n  json: {\n    ...lead,\n    score\n  }\n};"
+            },
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                672,
+                -16
+            ],
+            "id": "02c68e9f-1e3c-41bf-bd43-262c636e15ca",
+            "name": "Score Lead"
+        },
+        {
+            "parameters": {
+                "authentication": "serviceAccount",
+                "operation": "appendOrUpdate",
+                "documentId": {
+                    "__rl": true,
+                    "value": "https://docs.google.com/spreadsheets/d/1LsqP07S7wlED5jfbNuga35RDY3kziUzwkTE-Gl_5FSw/edit?gid=0#gid=0",
+                    "mode": "url"
+                },
+                "sheetName": {
+                    "__rl": true,
+                    "value": "https://docs.google.com/spreadsheets/d/1LsqP07S7wlED5jfbNuga35RDY3kziUzwkTE-Gl_5FSw/edit?gid=0#gid=0",
+                    "mode": "url"
+                },
+                "columns": {
+                    "mappingMode": "defineBelow",
+                    "value": {
+                        "name": "={{ $json.name }}",
+                        "company": "={{ $json.company }}",
+                        "email": "={{ $json.email }}",
+                        "industry": "={{ $json.industry }}",
+                        "revenue_range": "={{ $json.revenue_range }}",
+                        "company_size": "={{ $json.company_size }}",
+                        "score": "={{ $json.score }}"
+                    },
+                    "matchingColumns": [
+                        "email"
+                    ],
+                    "schema": [
+                        {
+                            "id": "name",
+                            "displayName": "name",
+                            "required": false,
+                            "defaultMatch": false,
+                            "display": true,
+                            "type": "string",
+                            "canBeUsedToMatch": true,
+                            "removed": false
+                        },
+                        {
+                            "id": "company",
+                            "displayName": "company",
+                            "required": false,
+                            "defaultMatch": false,
+                            "display": true,
+                            "type": "string",
+                            "canBeUsedToMatch": true,
+                            "removed": false
+                        },
+                        {
+                            "id": "email",
+                            "displayName": "email",
+                            "required": false,
+                            "defaultMatch": false,
+                            "display": true,
+                            "type": "string",
+                            "canBeUsedToMatch": true,
+                            "removed": false
+                        },
+                        {
+                            "id": "industry",
+                            "displayName": "industry",
+                            "required": false,
+                            "defaultMatch": false,
+                            "display": true,
+                            "type": "string",
+                            "canBeUsedToMatch": true,
+                            "removed": false
+                        },
+                        {
+                            "id": "revenue_range",
+                            "displayName": "revenue_range",
+                            "required": false,
+                            "defaultMatch": false,
+                            "display": true,
+                            "type": "string",
+                            "canBeUsedToMatch": true,
+                            "removed": false
+                        },
+                        {
+                            "id": "company_size",
+                            "displayName": "company_size",
+                            "required": false,
+                            "defaultMatch": false,
+                            "display": true,
+                            "type": "string",
+                            "canBeUsedToMatch": true,
+                            "removed": false
+                        },
+                        {
+                            "id": "score",
+                            "displayName": "score",
+                            "required": false,
+                            "defaultMatch": false,
+                            "display": true,
+                            "type": "string",
+                            "canBeUsedToMatch": true,
+                            "removed": false
+                        }
+                    ],
+                    "attemptToConvertTypes": false,
+                    "convertFieldsToString": false
+                },
+                "options": {}
+            },
+            "type": "n8n-nodes-base.googleSheets",
+            "typeVersion": 4.7,
+            "position": [
+                880,
+                -16
+            ],
+            "id": "10e94465-1ad9-4ff2-8f29-a943251f10c7",
+            "name": "Append or update row in sheet",
+            "credentials": {
+                "googleApi": {
+                    "id": "x0QrMazKzx3L3S52",
+                    "name": "RaizaKhalid7"
+                }
             }
-          ]
         },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\"contents\":[{\"parts\":[{\"text\":\"Score this lead as A, B, or C.\\nRules:\\nA: company_size >= 100 OR revenue includes 20M+\\nB: company_size >= 20 OR revenue includes 5M-10M\\nC: company_size < 20 OR revenue is 1M range\\n\\nLead: {{ $json.company }} (size: {{ $json.company_size }}, revenue: {{ $json.revenue_range }})\\n\\nReturn ONLY the single letter A, B, or C. Nothing else.\"}]}]}",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.4,
-      "position": [
-        672,
-        -16
-      ],
-      "id": "8d0e5db1-207f-4b8f-8a1d-e1802bc730e3",
-      "name": "Score Lead A/B/C"
-    },
-    {
-      "parameters": {
-        "authentication": "serviceAccount",
-        "documentId": {
-          "__rl": true,
-          "value": "https://docs.google.com/spreadsheets/d/1jRaCNq6cG4l2njuzc3WA1xuGjryZuc8v1G_OuAh7hMo/edit?gid=0#gid=0",
-          "mode": "url"
-        },
-        "sheetName": {
-          "__rl": true,
-          "value": "https://docs.google.com/spreadsheets/d/1jRaCNq6cG4l2njuzc3WA1xuGjryZuc8v1G_OuAh7hMo/edit?gid=0#gid=0",
-          "mode": "url"
-        },
-        "options": {}
-      },
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.7,
-      "position": [
-        48,
-        -16
-      ],
-      "id": "fb3b4e61-35c4-44a2-ac0f-61c1d3d6321b",
-      "name": "Read Raw Leads",
-      "credentials": {
-        "googleApi": {
-          "id": "x0QrMazKzx3L3S52",
-          "name": "RaizaKhalid7"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "jsCode": "const scoreText = $input.item.json.candidates[0].content.parts[0].text.trim();\nconst score = scoreText.match(/[ABC]/)?.[0] || 'C';\nreturn {\n  json: {\n    ...$input.item.json,\n    score: score\n  }\n};\n"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        880,
-        -16
-      ],
-      "id": "02c68e9f-1e3c-41bf-bd43-262c636e15ca",
-      "name": "Parse Score"
-    },
-    {
-      "parameters": {
-        "authentication": "serviceAccount",
-        "operation": "appendOrUpdate",
-        "documentId": {
-          "__rl": true,
-          "value": "https://docs.google.com/spreadsheets/d/1LsqP07S7wlED5jfbNuga35RDY3kziUzwkTE-Gl_5FSw/edit?gid=0#gid=0",
-          "mode": "url"
-        },
-        "sheetName": {
-          "__rl": true,
-          "value": "https://docs.google.com/spreadsheets/d/1LsqP07S7wlED5jfbNuga35RDY3kziUzwkTE-Gl_5FSw/edit?gid=0#gid=0",
-          "mode": "url"
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {},
-          "matchingColumns": [],
-          "schema": [
-            {
-              "id": "name ",
-              "displayName": "name ",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true,
-              "removed": false
+        {
+            "parameters": {
+                "aggregate": "allItemData",
+                "include": "allFields",
+                "putOutputInField": "leads"
             },
-            {
-              "id": "company",
-              "displayName": "company",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true,
-              "removed": false
+            "type": "n8n-nodes-base.aggregate",
+            "typeVersion": 1,
+            "position": [
+                1088,
+                -16
+            ],
+            "id": "a4f2cb8e-3f2d-4b0d-a3a4-3dc9f4b64a11",
+            "name": "Aggregate Leads"
+        },
+        {
+            "parameters": {
+                "jsCode": "const leads = $input.first().json.leads || []; const aCount = leads.filter(l => l.score === 'A').length; const bCount = leads.filter(l => l.score === 'B').length; const cCount = leads.filter(l => l.score === 'C').length; const total = leads.length; const avgScore = total ? ((aCount * 3 + bCount * 2 + cCount * 1) / total).toFixed(2) : '0.00'; const rows = leads.filter(l => l.score === 'A').map(l => `<p>${l.name} \u2014 ${l.company} (${l.company_size} employees)</p>`).join(''); const html = `<h2>Lead Enrichment Summary</h2><p>Total: ${total} | A: ${aCount} | B: ${bCount} | C: ${cCount} | Avg Score: ${avgScore}</p><h3>Top Leads (A-Score)</h3>${rows || '<p>No A-score leads found.</p>'}`; return [{ json: { html_summary: html, total_leads: total, a_count: aCount, avg_score: avgScore } }];"
             },
-            {
-              "id": "email",
-              "displayName": "email",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true,
-              "removed": false
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                1296,
+                -16
+            ],
+            "id": "1a341ebc-74e9-420d-8d5e-f1cc743d7b99",
+            "name": "Build Email Summary"
+        },
+        {
+            "parameters": {
+                "sendTo": "=raizakhalid96@gmail.com",
+                "subject": "=Lead Enrichment Summary \u2014 {{ $json.total_leads }} leads",
+                "message": "={{ $json.html_summary }}",
+                "options": {}
             },
-            {
-              "id": "company_size",
-              "displayName": "company_size",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true,
-              "removed": false
-            },
-            {
-              "id": "score",
-              "displayName": "score",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true,
-              "removed": false
+            "type": "n8n-nodes-base.gmail",
+            "typeVersion": 2.2,
+            "position": [
+                1504,
+                -16
+            ],
+            "id": "0f6c62b8-05af-481e-b2e5-ffd95b7a60b6",
+            "name": "Send a message",
+            "webhookId": "bba75c31-1744-4238-9713-a419ea7087a2",
+            "credentials": {
+                "gmailOAuth2": {
+                    "id": "srsAEnGyxmoebrft",
+                    "name": "Raiza7Auth"
+                }
             }
-          ],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
+        }
+    ],
+    "pinData": {},
+    "connections": {
+        "When clicking \u2018Execute workflow\u2019": {
+            "main": [
+                [
+                    {
+                        "node": "Read Raw Leads",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
         },
-        "options": {}
-      },
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.7,
-      "position": [
-        1088,
-        -16
-      ],
-      "id": "10e94465-1ad9-4ff2-8f29-a943251f10c7",
-      "name": "Append or update row in sheet",
-      "credentials": {
-        "googleApi": {
-          "id": "x0QrMazKzx3L3S52",
-          "name": "RaizaKhalid7"
+        "Read Raw Leads": {
+            "main": [
+                [
+                    {
+                        "node": "Enrich Company Data",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Enrich Company Data": {
+            "main": [
+                [
+                    {
+                        "node": "Parse Enrichment JSON",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Parse Enrichment JSON": {
+            "main": [
+                [
+                    {
+                        "node": "Score Lead",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Score Lead": {
+            "main": [
+                [
+                    {
+                        "node": "Append or update row in sheet",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Append or update row in sheet": {
+            "main": [
+                [
+                    {
+                        "node": "Aggregate Leads",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Aggregate Leads": {
+            "main": [
+                [
+                    {
+                        "node": "Build Email Summary",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Build Email Summary": {
+            "main": [
+                [
+                    {
+                        "node": "Send a message",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
         }
-      }
     },
-    {
-      "parameters": {
-        "jsCode": "const leads = $input.all().map(i => i.json);\nconst aCount = leads.filter(l => l.score === 'A').length;\nconst bCount = leads.filter(l => l.score === 'B').length;\nconst cCount = leads.filter(l => l.score === 'C').length;\nconst total = leads.length;\nconst avgScore = ((aCount * 3 + bCount * 2 + cCount * 1) / total).toFixed(2);\n\nconst html = `<h2>Lead Enrichment Summary</h2>\n<p>Total: ${total} | A: ${aCount} | B: ${bCount} | C: ${cCount} | Avg Score: ${avgScore}</p>\n<h3>Top Leads (A-Score)</h3>\n${leads.filter(l => l.score === 'A').map(l => `<p>${l.name} — ${l.company} (${l.company_size} employees)</p>`).join('')}`;\n\nreturn [{ json: { html_summary: html, total_leads: total, a_count: aCount, avg_score: avgScore } }];"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1296,
-        -16
-      ],
-      "id": "1a341ebc-74e9-420d-8d5e-f1cc743d7b99",
-      "name": "Build Email Summary"
+    "active": false,
+    "settings": {
+        "executionOrder": "v1",
+        "binaryMode": "separate",
+        "availableInMCP": false
     },
-    {
-      "parameters": {
-        "sendTo": "=raizakhalid96@gmail.com",
-        "subject": "=\tLead Enrichment Summary — {{ $json.total_leads }} leads",
-        "message": "={{ $json.html_summary }}",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.gmail",
-      "typeVersion": 2.2,
-      "position": [
-        1504,
-        -16
-      ],
-      "id": "0f6c62b8-05af-481e-b2e5-ffd95b7a60b6",
-      "name": "Send a message",
-      "webhookId": "bba75c31-1744-4238-9713-a419ea7087a2",
-      "credentials": {
-        "gmailOAuth2": {
-          "id": "srsAEnGyxmoebrft",
-          "name": "Raiza7Auth"
-        }
-      }
-    }
-  ],
-  "pinData": {},
-  "connections": {
-    "When clicking ‘Execute workflow’": {
-      "main": [
-        [
-          {
-            "node": "Read Raw Leads",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
+    "versionId": "9348c6ba-1ec3-433b-8bde-e8e2ddfdb21e",
+    "meta": {
+        "templateCredsSetupCompleted": true,
+        "instanceId": "445a1113c8bd5ff45a27e23ee2861dde532ba8708bab09b51c750fee7dca9121"
     },
-    "Parse Enrichment JSON": {
-      "main": [
-        [
-          {
-            "node": "Score Lead A/B/C",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Enrich Company Data": {
-      "main": [
-        [
-          {
-            "node": "Parse Enrichment JSON",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Read Raw Leads": {
-      "main": [
-        [
-          {
-            "node": "Enrich Company Data",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Score Lead A/B/C": {
-      "main": [
-        [
-          {
-            "node": "Parse Score",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Parse Score": {
-      "main": [
-        [
-          {
-            "node": "Append or update row in sheet",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Append or update row in sheet": {
-      "main": [
-        [
-          {
-            "node": "Build Email Summary",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Build Email Summary": {
-      "main": [
-        [
-          {
-            "node": "Send a message",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    }
-  },
-  "active": false,
-  "settings": {
-    "executionOrder": "v1",
-    "binaryMode": "separate",
-    "availableInMCP": false
-  },
-  "versionId": "9348c6ba-1ec3-433b-8bde-e8e2ddfdb21e",
-  "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "445a1113c8bd5ff45a27e23ee2861dde532ba8708bab09b51c750fee7dca9121"
-  },
-  "nodeGroups": [],
-  "id": "goYwDQwYon9dSgbz",
-  "tags": []
+    "nodeGroups": [],
+    "id": "goYwDQwYon9dSgbz",
+    "tags": []
 }
